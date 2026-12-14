@@ -654,7 +654,7 @@ canvas{max-height:260px}
       <div class="brand-mark">🏍️</div>
       <div class="brand-text">
         <div class="t1">Bike AOP Tracker</div>
-        <div class="t2"><span class="pill">FY27</span> Lead BU · Account P&amp;L <span class="pill" style="margin-left:4px;color:var(--accent)">v1.2.58</span> <span id="hdr-deployed" style="font-size:10px;color:var(--text3);margin-left:4px;opacity:.8">· demo build</span><span id="hdr-updated" style="font-size:10px;color:var(--text3);margin-left:2px"></span></div>
+        <div class="t2"><span class="pill">FY27</span> Lead BU · Account P&amp;L <span class="pill" style="margin-left:4px;color:var(--accent)">v1.2.59</span> <span id="hdr-deployed" style="font-size:10px;color:var(--text3);margin-left:4px;opacity:.8">· demo build</span><span id="hdr-updated" style="font-size:10px;color:var(--text3);margin-left:2px"></span></div>
       </div>
     </div>
     <div class="hdr-right">
@@ -6291,6 +6291,8 @@ function _syncDashLinks(){
 
 // ── BTL Allocation — admin-editable account→BTL mapping, synced via Firebase ─
 let _btlAllocation={};
+// BTLs who have left → who took over their accounts
+const BTL_SUCCESSOR={Former BTL:'Riya',Neha:'Neha'};
 
 function _btlFbKey(t){
   return (t.client+'|'+t.ad_type+'|'+(t.cat||'')+  '|'+(t.fuel||'')+'|'+(t.ba_key||t.ba||'')).replace(/\./g,'_').replace(/\|/g,'__');
@@ -6300,11 +6302,12 @@ function _syncBtlAllocation(){
   if(typeof _fbDb==='undefined'||!_fbDb)return;
   _fbDb.ref('meta/btlAllocation').on('value',snap=>{
     _btlAllocation=snap.val()||{};
-    // A former BTL is no longer a BTL — any saved override still pointing to him maps to Riya
+    // Former BTLs — any saved override still pointing to them maps to their successor
     Object.keys(_btlAllocation).forEach(k=>{
-      if(_btlAllocation[k]==='Former BTL'){
-        _btlAllocation[k]='Riya';
-        if(typeof _authIsAdmin==='function'&&_authIsAdmin()) _fbDb.ref('meta/btlAllocation/'+k).set('Riya').catch(()=>{});
+      const nb=BTL_SUCCESSOR[_btlAllocation[k]];
+      if(nb){
+        _btlAllocation[k]=nb;
+        if(typeof _authIsAdmin==='function'&&_authIsAdmin()) _fbDb.ref('meta/btlAllocation/'+k).set(nb).catch(()=>{});
       }
     });
     let changed=false;
@@ -7271,7 +7274,7 @@ function _editDashLink(recIdx){
 
 // ── New clients (added via UI, not in static TARGETS) ──
 const NEW_CLIENTS_KEY='aop_new_clients_fy27';
-function loadNewClients(){try{return JSON.parse(localStorage.getItem(NEW_CLIENTS_KEY)||'[]').map(nc=>nc&&nc.btl==='Former BTL'?{...nc,btl:'Riya'}:nc)}catch(e){return[]}}
+function loadNewClients(){try{return JSON.parse(localStorage.getItem(NEW_CLIENTS_KEY)||'[]').map(nc=>nc&&BTL_SUCCESSOR[nc.btl]?{...nc,btl:BTL_SUCCESSOR[nc.btl]}:nc)}catch(e){return[]}}
 function saveNewClients(d){try{localStorage.setItem(NEW_CLIENTS_KEY,JSON.stringify(d))}catch(e){}}
 
 function buildNewClientTarget(nc){
